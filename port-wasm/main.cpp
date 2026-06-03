@@ -118,6 +118,22 @@ int emuLoadROM(int romSize) {
 
 void emuResetCpu() { CPUReset(); }
 
+// Where the standard .sav data lives inside libretro_save_buf.
+// EEPROM saves are stored in the EEPROM region (offset 0x20000);
+// SRAM/Flash saves are stored at the start of the buffer.
+int emuGetSaveDataOffset() {
+  if (eepromInUse) return 0x20000;
+  return 0;
+}
+
+// Size (in bytes) of a standard .sav file for the loaded game, matching the
+// convention other GBA emulators use (raw save data, no internal padding).
+int emuGetSaveDataSize() {
+  if (eepromInUse) return eepromSize; // EEPROM: 512 or 0x2000
+  if (saveType == 1) return 0x8000;   // SRAM: 32KB
+  return flashSize;                   // Flash: 0x10000 (64KB) or 0x20000 (128KB)
+}
+
 void *emuGetSymbol(int id) {
   if (id == 1) {
     return rom;

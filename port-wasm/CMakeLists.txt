@@ -28,4 +28,4 @@ target_link_libraries(44gba PRIVATE
     ${SDL2_LIBRARIES}
 )
 
-target_link_options(44gba PRIVATE -flto -O3 --emit-symbol-map -sEXPORTED_FUNCTIONS=['_emuGetSymbol','_main','_emuRunFrame','_emuSetSampleRate','_emuLoadROM','_emuUpdateSavChangeFlag','_emuResetCpu','_emuAddCheat']  -sEXPORT_ALL=1 -sTOTAL_MEMORY=134217728 -sLLD_REPORT_UNDEFINED)
+target_link_options(44gba PRIVATE -flto -O3 --emit-symbol-map -sEXPORTED_FUNCTIONS=['_emuGetSymbol','_main','_emuRunFrame','_emuSetSampleRate','_emuLoadROM','_emuUpdateSavChangeFlag','_emuResetCpu','_emuAddCheat','_emuGetSaveDataOffset','_emuGetSaveDataSize']  -sEXPORT_ALL=1 -sTOTAL_MEMORY=134217728 -sLLD_REPORT_UNDEFINED)

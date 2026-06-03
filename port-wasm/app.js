@@ -179,24 +179,54 @@ function saveSaveGame(index, cb) {
 }
 
 function savBackupBtn() {
-    var blob = new Blob([wasmSaveBuf], { type: "application/binary" });
+    if (!gameID) {
+        alert('Please load a game before exporting a save.')
+        return
+    }
+    // Export a standard .sav: just the raw save region for this game's save
+    // type, matching what other GBA emulators expect. Fall back to the full
+    // internal buffer if the wasm core predates the save-region helpers.
+    var off = 0
+    var len = wasmSaveBufLen
+    if (typeof Module._emuGetSaveDataSize === 'function') {
+        off = Module._emuGetSaveDataOffset()
+        len = Module._emuGetSaveDataSize()
+    }
+    var data = wasmSaveBuf.slice(off, off + len)
+    var blob = new Blob([data], { type: "application/octet-stream" });
     var link = document.createElement("a");
     link.href = window.URL.createObjectURL(blob);
-    link.download = 'save-' + gameID + '.4gs';
+    var base = (romFileName || gameID).replace(/\.gba$/i, '')
+    link.download = base + '.sav';
     link.click();
 }
 
 function savRestoreBtn() {
-    var file = document.getElementById('sav-file').files[0]
+    var input = document.getElementById('sav-file')
+    var file = input.files[0]
     if (file) {
         var fileReader = new FileReader()
         fileReader.onload = function (event) {
-            var arrayBuffer = event.target.result
-            var u8 = new Uint8Array(arrayBuffer)
-            wasmSaveBuf.set(u8)
-            alert('sav file loaded')
+            var u8 = new Uint8Array(event.target.result)
+            if (u8.length > wasmSaveBufLen) {
+                alert('This file is too large to be a GBA save (' + u8.length + ' bytes).')
+                input.value = ''
+                return
+            }
+            // Start from the erased state so leftover data from a previous game
+            // can't bleed into the imported save.
+            wasmSaveBuf.fill(0xFF)
+            if (u8.length === 512 || u8.length === 0x2000) {
+                // EEPROM .sav -> EEPROM region of the buffer
+                wasmSaveBuf.set(u8, 0x20000)
+            } else {
+                // SRAM/Flash .sav (and legacy full-buffer .4gs backups) start at 0
+                wasmSaveBuf.set(u8, 0)
+            }
+            alert('Save imported.')
             Module._emuResetCpu()
             clearSaveBufState()
+            input.value = '' // allow re-importing the same file
         };
         fileReader.readAsArrayBuffer(file)
     }

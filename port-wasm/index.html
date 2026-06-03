@@ -117,9 +117,9 @@
         <button onclick="setPauseMenu(false)"> ← Back </button>
         <hr>
         Savegame management:<br>
-        <button onclick="savBackupBtn()">Backup</button>
-        <input type="file" id="sav-file" onchange="savRestoreBtn()" hidden>
-        <button onclick="$id('sav-file').click()">Restore</button>
+        <button onclick="savBackupBtn()">Export .sav</button>
+        <input type="file" id="sav-file" accept=".sav,.srm,.4gs" onchange="savRestoreBtn()" hidden>
+        <button onclick="$id('sav-file').click()">Import .sav</button>
         <hr>
         <label for="cfg-scale-mode">Screen filter(restart required):</label>
         <select id="cfg-scale-mode">
