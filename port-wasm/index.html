@@ -112,6 +112,55 @@
             background: rgba(0, 0, 0, 0.5);
             z-index: 2;
         }
+
+        .game-list-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 0.5em 0;
+        }
+
+        #game-list {
+            max-height: 50vh;
+            overflow-y: auto;
+            border-top: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .game-list-empty {
+            padding: 1em 0;
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        .game-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 0.6em 0;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .game-item-info {
+            flex: 1;
+            cursor: pointer;
+            overflow: hidden;
+        }
+
+        .game-item-title {
+            font-size: 1.1em;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .game-item-sub {
+            font-size: 0.8em;
+            color: rgba(255, 255, 255, 0.6);
+        }
+
+        .game-item-delete {
+            margin-left: 0.5em;
+            padding: 0.3em 0.7em;
+        }
     </style>
     <div id="pause-menu" class="menu" style="background: rgba(32,43,56,0.7);" hidden>
         <button onclick="setPauseMenu(false)"> ← Back </button>
@@ -136,8 +185,12 @@
             Loading, please wait...
         </div>
         <div id="select-rom" hidden>
-            <input type="file" id="romFile" onchange="onFileSelected()" hidden /></p>
-            <button onclick="$id('romFile').click()" id="btn-choose">Choose File...</button>
+            <div class="game-list-header">
+                <span>Your Games</span>
+                <button onclick="$id('romFile').click()" id="btn-choose">+ Add Game</button>
+            </div>
+            <input type="file" id="romFile" accept=".gba" onchange="onFileSelected()" hidden />
+            <div id="game-list"></div>
         </div>
         <hr>
         Ver. 20220723 | <a href="https://github.com/44670/44gba">GitHub</a>

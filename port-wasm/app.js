@@ -153,6 +153,142 @@ function wasmReady() {
     isWasmReady = true
     document.getElementById('wasm-loading').hidden = true
     document.getElementById('select-rom').hidden = false
+    renderGameList()
+}
+
+// ---- Game library (persisted ROMs, browsable on the welcome screen) ----
+
+const LIBRARY_INDEX_KEY = 'gba-library-index'
+
+function getLibraryIndex(cb) {
+    localforage.getItem(LIBRARY_INDEX_KEY, function (err, data) {
+        cb(data || [])
+    })
+}
+
+function setLibraryIndex(list, cb) {
+    localforage.setItem(LIBRARY_INDEX_KEY, list, function (err) {
+        if (cb) cb()
+    })
+}
+
+function computeGameID(u8, fallbackName) {
+    if (u8[0xB2] != 0x96) {
+        return null
+    }
+    var id = ""
+    for (var i = 0xAC; i < 0xB2; i++) {
+        id += String.fromCharCode(u8[i])
+    }
+    if ((u8[0xAC] == 0) || (id.substr(0, 4) == '0000')) {
+        id = fallbackName
+    }
+    return id
+}
+
+function renderGameList() {
+    getLibraryIndex(function (list) {
+        list.sort(function (a, b) { return (b.lastPlayed || 0) - (a.lastPlayed || 0) })
+        var container = $id('game-list')
+        container.innerHTML = ''
+        if (list.length == 0) {
+            container.innerHTML = '<div class="game-list-empty">No games yet. Tap "+ Add Game" to import a .gba file.</div>'
+            return
+        }
+        list.forEach(function (entry) {
+            var item = document.createElement('div')
+            item.className = 'game-item'
+
+            var info = document.createElement('div')
+            info.className = 'game-item-info'
+            info.onclick = function () { loadGameFromLibrary(entry.key) }
+
+            var title = document.createElement('div')
+            title.className = 'game-item-title'
+            title.innerText = entry.name
+
+            var sub = document.createElement('div')
+            sub.className = 'game-item-sub'
+            sub.innerText = entry.lastPlayed ? ('Last played: ' + new Date(entry.lastPlayed).toLocaleString()) : 'Never played'
+
+            info.appendChild(title)
+            info.appendChild(sub)
+
+            var delBtn = document.createElement('button')
+            delBtn.className = 'game-item-delete'
+            delBtn.innerText = '×'
+            delBtn.onclick = function (e) {
+                e.stopPropagation()
+                if (confirm('Delete "' + entry.name + '" and its save data?')) {
+                    deleteGameFromLibrary(entry.key)
+                }
+            }
+
+            item.appendChild(info)
+            item.appendChild(delBtn)
+            container.appendChild(item)
+        })
+    })
+}
+
+function addGameToLibrary(fileName, arrayBuffer, cb) {
+    var u8 = new Uint8Array(arrayBuffer)
+    var gid = computeGameID(u8, fileName)
+    if (gid === null) {
+        alert('Not a valid GBA ROM!')
+        return
+    }
+    var key = fileName
+    localforage.setItem('gba-romdata-' + key, u8, function (err) {
+        getLibraryIndex(function (list) {
+            list = list.filter(function (e) { return e.key != key })
+            list.push({ key: key, name: fileName, gameID: gid, lastPlayed: 0 })
+            setLibraryIndex(list, function () {
+                if (cb) cb(key)
+            })
+        })
+    })
+}
+
+function deleteGameFromLibrary(key) {
+    getLibraryIndex(function (list) {
+        var entry = list.find(function (e) { return e.key == key })
+        list = list.filter(function (e) { return e.key != key })
+        setLibraryIndex(list, function () {
+            localforage.removeItem('gba-romdata-' + key)
+            if (entry && entry.gameID) {
+                localforage.removeItem('gba-' + entry.gameID + '-save-0')
+            }
+            renderGameList()
+        })
+    })
+}
+
+function markGamePlayed(key) {
+    getLibraryIndex(function (list) {
+        var entry = list.find(function (e) { return e.key == key })
+        if (entry) {
+            entry.lastPlayed = Date.now()
+            setLibraryIndex(list)
+        }
+    })
+}
+
+function loadGameFromLibrary(key) {
+    if (!isWasmReady) {
+        alert('WASM not ready!')
+        return
+    }
+    tryInitSound()
+    localforage.getItem('gba-romdata-' + key, function (err, data) {
+        if (!data) {
+            alert('Failed to load game data.')
+            return
+        }
+        romFileName = key
+        markGamePlayed(key)
+        loadRomArrayBuffer(data)
+    })
 }
 
 function loadSaveGame(index, cb) {
@@ -289,12 +425,15 @@ function onFileSelected() {
         return
     }
     if (file) {
-        romFileName = file.name
-        var arrayBuffer
         var fileReader = new FileReader()
         fileReader.onload = function (event) {
             var arrayBuffer = event.target.result
-            loadRomArrayBuffer(arrayBuffer)
+            addGameToLibrary(file.name, arrayBuffer, function (key) {
+                romFileName = key
+                markGamePlayed(key)
+                renderGameList()
+                loadRomArrayBuffer(arrayBuffer)
+            })
         };
         fileReader.readAsArrayBuffer(file)
     }
