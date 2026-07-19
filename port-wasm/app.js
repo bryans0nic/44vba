@@ -192,12 +192,28 @@ function renderGameList() {
         var container = $id('game-list')
         container.innerHTML = ''
         if (list.length == 0) {
-            container.innerHTML = '<div class="game-list-empty">No games yet. Tap "+ Add Game" to import a .gba file.</div>'
+            container.innerHTML = '<div class="game-list-empty">No games yet.<br>Tap "+ Add Game" to import a .gba file.</div>'
             return
         }
         list.forEach(function (entry) {
             var item = document.createElement('div')
             item.className = 'game-item'
+
+            var art = document.createElement('div')
+            art.className = 'game-item-art'
+            if (entry.boxArt) {
+                var img = document.createElement('img')
+                img.src = entry.boxArt
+                img.alt = ''
+                img.onerror = function () {
+                    // Matched a filename that turned out to be missing/unreachable.
+                    art.innerHTML = ''
+                    art.appendChild(makeArtLetter(entry.name))
+                }
+                art.appendChild(img)
+            } else {
+                art.appendChild(makeArtLetter(entry.name))
+            }
 
             var info = document.createElement('div')
             info.className = 'game-item-info'
@@ -224,9 +240,59 @@ function renderGameList() {
                 }
             }
 
+            item.appendChild(art)
             item.appendChild(info)
             item.appendChild(delBtn)
             container.appendChild(item)
+
+            if (!entry.boxArtChecked) {
+                backfillBoxArt(entry.key)
+            }
+        })
+    })
+}
+
+function makeArtLetter(name) {
+    var el = document.createElement('div')
+    el.className = 'game-item-art-letter'
+    el.innerText = (name.trim()[0] || '?').toUpperCase()
+    return el
+}
+
+var boxArtInFlight = {}
+
+// Looks up box art for an already-imported game that hasn't been checked yet
+// (e.g. it was added before this feature existed, or the initial lookup
+// failed because we were offline). Safe to call repeatedly; no-ops while a
+// lookup for that game is already in flight.
+function backfillBoxArt(key) {
+    if (boxArtInFlight[key]) {
+        return
+    }
+    localforage.getItem('gba-romdata-' + key, function (err, data) {
+        if (data) {
+            fetchBoxArtFor(key, data)
+        }
+    })
+}
+
+function fetchBoxArtFor(key, u8) {
+    if (boxArtInFlight[key]) {
+        return
+    }
+    boxArtInFlight[key] = true
+    resolveBoxArt(u8, function (url) {
+        delete boxArtInFlight[key]
+        getLibraryIndex(function (list) {
+            var entry = list.filter(function (e) { return e.key == key })[0]
+            if (!entry) {
+                return
+            }
+            entry.boxArt = url || ''
+            entry.boxArtChecked = true
+            setLibraryIndex(list, function () {
+                renderGameList()
+            })
         })
     })
 }
@@ -245,6 +311,7 @@ function addGameToLibrary(fileName, arrayBuffer, cb) {
             list.push({ key: key, name: fileName, gameID: gid, lastPlayed: 0 })
             setLibraryIndex(list, function () {
                 if (cb) cb(key)
+                fetchBoxArtFor(key, u8)
             })
         })
     })
